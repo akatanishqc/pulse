@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../app/theme/app_theme.dart';
@@ -35,64 +36,50 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   Future<void> _editPhoto(PulseUser user) async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (picked == null) {
-      return;
-    }
+    if (picked == null) return;
 
-    setState(() {
-      _isSaving = true;
-    });
+    setState(() => _isSaving = true);
 
     try {
       final repo = ref.read(profileRepositoryProvider);
       final url = await repo.uploadProfilePhoto(user.id, File(picked.path));
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       if (url != null) {
         await repo.updateUser(user.id, {'photo_url': url});
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
         ref.invalidate(currentUserProvider);
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
-      }
+      if (mounted) setState(() => _isSaving = false);
     }
   }
 
   void _onStatusChanged(PulseUser user, String value) {
     _statusDebounce?.cancel();
-    _statusDebounce = Timer(const Duration(milliseconds: 500), () async {
+    _statusDebounce = Timer(const Duration(milliseconds: 600), () async {
       try {
         await ref.read(profileRepositoryProvider).updateUser(user.id, {
           'status': value,
         });
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
         if (!user.isGhostMode) {
-          await ref.read(bleServiceProvider).startAdvertising(user.id, value);
-          if (!mounted) {
-            return;
-          }
+          // Use the short ID (first 8 chars) for BLE advertising
+          await ref.read(bleServiceProvider).startAdvertising(
+                user.id.substring(0, 8),
+                value,
+              );
+          if (!mounted) return;
         }
         ref.invalidate(currentUserProvider);
       } catch (error) {
         if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(error.toString())));
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(error.toString())));
         }
       }
     });
@@ -102,9 +89,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     await ref.read(profileRepositoryProvider).updateUser(user.id, {
       'tags': tags,
     });
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
     ref.invalidate(currentUserProvider);
   }
 
@@ -116,11 +101,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          title: const Text('Add Tag'),
+          title: Text('Add Tag', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
           content: TextField(
             controller: controller,
             maxLength: 15,
-            decoration: const InputDecoration(hintText: 'music'),
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'e.g. music'),
             onChanged: (value) {
               final normalized = value.toLowerCase().replaceAll(' ', '');
               if (normalized != value) {
@@ -138,13 +124,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             FilledButton(
               onPressed: () {
-                final value = controller.text.trim().toLowerCase().replaceAll(
-                      ' ',
-                      '',
-                    );
-                if (value.isNotEmpty) {
-                  newTag = value;
-                }
+                final value = controller.text
+                    .trim()
+                    .toLowerCase()
+                    .replaceAll(' ', '');
+                if (value.isNotEmpty) newTag = value;
                 Navigator.of(context).pop();
               },
               child: const Text('Add'),
@@ -155,35 +139,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
 
     controller.dispose();
-
-    if (newTag == null) {
-      return;
-    }
-
-    if (user.tags.contains(newTag)) {
-      return;
-    }
+    if (newTag == null || user.tags.contains(newTag)) return;
 
     final updated = [...user.tags, newTag!];
-    if (updated.length > AppConstants.maxStatusTags) {
-      return;
-    }
+    if (updated.length > AppConstants.maxStatusTags) return;
     await _updateTags(user, updated);
   }
 
   Future<void> _toggleGhostMode(PulseUser user, bool value) async {
     await ref.read(profileRepositoryProvider).updateGhostMode(user.id, value);
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
     if (value) {
       await ref.read(bleServiceProvider).stopAdvertising();
     } else {
-      await ref.read(bleServiceProvider).startAdvertising(user.id, user.status);
+      await ref.read(bleServiceProvider).startAdvertising(
+            user.id.substring(0, 8),
+            user.status,
+          );
     }
-    if (!mounted) {
-      return;
-    }
+    if (!mounted) return;
     ref.invalidate(currentUserProvider);
   }
 
@@ -191,24 +165,25 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text('You will need to sign in again to use Pulse.'),
+        title: Text('Sign out?', style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+        content: Text(
+          'You will need to sign in again to use Pulse.',
+          style: GoogleFonts.inter(color: AppColors.textSecondary),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Sign Out'),
           ),
         ],
       ),
     );
-    if (!mounted) {
-      return;
-    }
-
+    if (!mounted) return;
     if (confirmed == true) {
       await ref.read(authRepositoryProvider).signOut();
     }
@@ -223,7 +198,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       appBar: AppBar(title: const Text('Profile')),
       body: userAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(child: Text(error.toString())),
+        error: (error, _) => Center(child: Text(error.toString())),
         data: (user) {
           if (user == null) {
             return const Center(child: Text('No profile found.'));
@@ -235,53 +210,126 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           }
 
           return ListView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
             children: [
-              Column(
-                children: [
-                  PulseAvatar(
-                    photoUrl: user.photoUrl,
-                    username: user.username,
-                    radius: 50,
-                  ),
-                  TextButton(
-                    onPressed: _isSaving ? null : () => _editPhoto(user),
-                    child: _isSaving
-                        ? const SizedBox(
-                            height: 14,
-                            width: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Edit Photo'),
-                  ),
-                  Text(
-                    user.username,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+              // Avatar + name
+              Center(
+                child: Column(
+                  children: [
+                    Stack(
+                      children: [
+                        PulseAvatar(
+                          photoUrl: user.photoUrl,
+                          username: user.username,
+                          radius: 52,
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: GestureDetector(
+                            onTap: _isSaving ? null : () => _editPhoto(user),
+                            child: Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                color: AppColors.primary,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.surface,
+                                  width: 2,
+                                ),
+                              ),
+                              child: _isSaving
+                                  ? const SizedBox(
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.camera_alt,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    Text(
+                      user.username,
+                      style: GoogleFonts.inter(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    if (user.isAdmin) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: Colors.amber.withOpacity(0.4),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.shield, size: 12, color: Colors.amber),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Admin',
+                              style: GoogleFonts.inter(
+                                color: Colors.amber,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 22),
-              const _SectionHeader(title: 'Your Broadcast 📡'),
+
+              const SizedBox(height: 32),
+
+              // Broadcast section
+              _SectionHeader(title: 'Your Broadcast', icon: Icons.radio),
+              const SizedBox(height: 14),
               TextField(
                 controller: _statusController,
                 maxLength: AppConstants.maxStatusLength,
                 decoration: const InputDecoration(
-                  labelText: 'What\'s your vibe? (optional)',
+                  labelText: "What's your vibe? (optional)",
+                  hintText: 'e.g. open to chat, studying...',
                 ),
                 onChanged: (value) => _onStatusChanged(user, value),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   for (final tag in user.tags)
                     Chip(
-                      label: Text('#$tag'),
-                      deleteIcon: const Icon(Icons.close),
+                      label: Text(
+                        '#$tag',
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                      deleteIcon: const Icon(Icons.close, size: 14),
                       onDeleted: () async {
                         final updated =
                             user.tags.where((t) => t != tag).toList();
@@ -292,20 +340,27 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _DashedAddTagChip(onTap: () => _addTag(user)),
                 ],
               ),
-              const SizedBox(height: 26),
-              const _SectionHeader(title: 'Settings'),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Ghost Mode'),
-                subtitle: const Text('Hide from nearby radars'),
+
+              const SizedBox(height: 32),
+
+              // Settings section
+              _SectionHeader(title: 'Settings', icon: Icons.tune),
+              const SizedBox(height: 8),
+
+              _SettingsTile(
+                title: 'Ghost Mode',
+                subtitle: 'Hide yourself from nearby radars',
+                icon: Icons.visibility_off_outlined,
                 trailing: Switch(
                   value: user.isGhostMode,
                   onChanged: (value) => _toggleGhostMode(user, value),
                 ),
               ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Dark Mode'),
+              const SizedBox(height: 4),
+              _SettingsTile(
+                title: 'Dark Mode',
+                subtitle: isDark ? 'Currently dark' : 'Currently light',
+                icon: isDark ? Icons.dark_mode : Icons.light_mode,
                 trailing: Switch(
                   value: isDark,
                   onChanged: (value) {
@@ -315,15 +370,22 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 26),
-              const _SectionHeader(title: 'Account'),
-              OutlinedButton(
+
+              const SizedBox(height: 32),
+
+              // Account section
+              _SectionHeader(title: 'Account', icon: Icons.manage_accounts),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red,
-                  side: const BorderSide(color: Colors.red),
+                  foregroundColor: AppColors.error,
+                  side: const BorderSide(color: AppColors.error),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
                 ),
                 onPressed: _signOut,
-                child: const Text('Sign Out'),
+                icon: const Icon(Icons.logout, size: 18),
+                label: const Text('Sign Out'),
               ),
             ],
           );
@@ -334,21 +396,79 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title});
+  const _SectionHeader({required this.title, required this.icon});
 
   final String title;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Divider(
-          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.2),
+        Icon(icon, size: 16, color: AppColors.primary),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            color: AppColors.primary,
+            letterSpacing: 0.5,
+          ),
         ),
+        const SizedBox(width: 10),
+        const Expanded(child: Divider()),
       ],
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  const _SettingsTile({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.trailing,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceCard,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: ListTile(
+        leading: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 18, color: AppColors.textSecondary),
+        ),
+        title: Text(
+          title,
+          style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: GoogleFonts.inter(
+            color: AppColors.textSecondary,
+            fontSize: 12,
+          ),
+        ),
+        trailing: trailing,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      ),
     );
   }
 }
@@ -364,13 +484,24 @@ class _DashedAddTagChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       onTap: onTap,
       child: CustomPaint(
-        painter: _DashedBorderPainter(
-          color: Theme.of(context).colorScheme.secondary,
-          radius: 20,
-        ),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Text('Add Tag'),
+        painter: _DashedBorderPainter(color: AppColors.primary, radius: 20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.add, size: 14, color: AppColors.primary),
+              const SizedBox(width: 4),
+              Text(
+                'Add Tag',
+                style: GoogleFonts.inter(
+                  color: AppColors.primary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -402,15 +533,13 @@ class _DashedBorderPainter extends CustomPainter {
     for (final metric in metrics) {
       var distance = 0.0;
       while (distance < metric.length) {
-        final next = distance + dashWidth;
-        canvas.drawPath(metric.extractPath(distance, next), paint);
+        canvas.drawPath(metric.extractPath(distance, distance + dashWidth), paint);
         distance += dashWidth + dashSpace;
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) {
-    return oldDelegate.color != color || oldDelegate.radius != radius;
-  }
+  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }

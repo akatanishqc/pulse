@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../app/theme/app_theme.dart';
+
 class ForumModel {
   const ForumModel({
     required this.id,
@@ -103,13 +105,13 @@ class ForumModel {
   Color get activityColor {
     switch (computedStatus) {
       case 'buzzing':
-        return const Color(0xFF7C6FFF);
+        return AppColors.primary;
       case 'getting_cold':
-        return const Color(0xFF6699FF);
+        return AppColors.primaryLight;
       case 'dying':
-        return const Color(0xFF888888);
+        return AppColors.textMuted;
       default:
-        return const Color(0xFF444444);
+        return AppColors.textMuted;
     }
   }
 }

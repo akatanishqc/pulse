@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../data/auth_repository.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/domain/user_model.dart';
@@ -45,58 +47,43 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   String? get _usernameValidationError {
     final username = _usernameController.text.trim();
-    if (username.length < 3) {
-      return 'Username must be at least 3 characters';
-    }
-    if (username.length > 20) {
-      return 'Username must be 20 characters or less';
-    }
+    if (username.length < 3) return 'At least 3 characters';
+    if (username.length > 20) return '20 characters or less';
     if (!_usernameRegExp.hasMatch(username)) {
-      return 'Use lowercase letters, numbers, and underscores only';
+      return 'Lowercase letters, numbers, underscores only';
     }
     return null;
   }
 
-  bool get _canSubmit {
-    return _usernameValidationError == null &&
-        _isUsernameAvailable == true &&
-        !_isCheckingUsername &&
-        !_isLoading;
-  }
+  bool get _canSubmit =>
+      _usernameValidationError == null &&
+      _isUsernameAvailable == true &&
+      !_isCheckingUsername &&
+      !_isLoading;
 
   void _onUsernameChanged() {
     _debounce?.cancel();
-
     setState(() {
       _isUsernameAvailable = null;
       _isCheckingUsername = false;
     });
 
-    if (_usernameValidationError != null) {
-      return;
-    }
+    if (_usernameValidationError != null) return;
 
     _debounce = Timer(const Duration(milliseconds: 500), () async {
       final username = _usernameController.text.trim();
-
-      setState(() {
-        _isCheckingUsername = true;
-      });
+      setState(() => _isCheckingUsername = true);
 
       try {
         final exists =
             await ref.read(profileRepositoryProvider).usernameExists(username);
-        if (!mounted || _usernameController.text.trim() != username) {
-          return;
-        }
+        if (!mounted || _usernameController.text.trim() != username) return;
         setState(() {
           _isUsernameAvailable = !exists;
           _isCheckingUsername = false;
         });
       } catch (_) {
-        if (!mounted || _usernameController.text.trim() != username) {
-          return;
-        }
+        if (!mounted || _usernameController.text.trim() != username) return;
         setState(() {
           _isUsernameAvailable = false;
           _isCheckingUsername = false;
@@ -107,22 +94,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Future<void> _pickAvatar() async {
     final picked = await _imagePicker.pickImage(source: ImageSource.gallery);
-    if (picked == null || !mounted) {
-      return;
-    }
-    setState(() {
-      _selectedImage = File(picked.path);
-    });
+    if (picked == null || !mounted) return;
+    setState(() => _selectedImage = File(picked.path));
   }
 
   Future<void> _submit() async {
-    if (!_canSubmit) {
-      return;
-    }
-
-    setState(() {
-      _isLoading = true;
-    });
+    if (!_canSubmit) return;
+    setState(() => _isLoading = true);
 
     try {
       final authRepository = ref.read(authRepositoryProvider);
@@ -138,9 +116,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           userId,
           _selectedImage!,
         );
-        if (!mounted) {
-          return;
-        }
+        if (!mounted) return;
       }
 
       final user = PulseUser(
@@ -152,126 +128,183 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       );
 
       await profileRepository.createUser(user);
-      if (!mounted) {
-        return;
-      }
+      if (!mounted) return;
       ref.invalidate(currentUserProvider);
     } catch (error) {
-      if (!mounted) {
-        return;
-      }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
-      setState(() {
-        _isLoading = false;
-      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
+      setState(() => _isLoading = false);
       return;
     }
 
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _isLoading = false;
-    });
-  }
-
-  Widget? _buildUsernameSuffix(
-    Color colorSchemePrimary,
-    Color successColor,
-    Color errorColor,
-  ) {
-    if (_isCheckingUsername) {
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: SizedBox(
-          height: 16,
-          width: 16,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: colorSchemePrimary,
-          ),
-        ),
-      );
-    }
-
-    if (_isUsernameAvailable == true) {
-      return Icon(Icons.check_circle, color: successColor);
-    }
-
-    if (_isUsernameAvailable == false && _usernameValidationError == null) {
-      return Icon(Icons.cancel, color: errorColor);
-    }
-
-    return null;
+    if (!mounted) return;
+    setState(() => _isLoading = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Set up your Pulse')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 16),
+              // Header
+              Text(
+                'Set up your Pulse',
+                style: GoogleFonts.inter(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textPrimary,
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'This is how others will see you on the radar.',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+
+              const SizedBox(height: 36),
+
+              // Avatar picker
               Center(
                 child: GestureDetector(
                   onTap: _isLoading ? null : _pickAvatar,
-                  child: CircleAvatar(
-                    radius: 50,
-                    backgroundColor: colorScheme.surface,
-                    backgroundImage: _selectedImage != null
-                        ? FileImage(_selectedImage!)
-                        : null,
-                    child: _selectedImage == null
-                        ? Icon(
-                            Icons.person,
-                            size: 50,
-                            color: colorScheme.onSurface.withOpacity(0.7),
-                          )
-                        : null,
+                  child: Stack(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: AppColors.primary.withOpacity(0.4),
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withOpacity(0.2),
+                              blurRadius: 20,
+                            ),
+                          ],
+                        ),
+                        child: CircleAvatar(
+                          radius: 56,
+                          backgroundColor: AppColors.surfaceCard,
+                          backgroundImage: _selectedImage != null
+                              ? FileImage(_selectedImage!)
+                              : null,
+                          child: _selectedImage == null
+                              ? Icon(
+                                  Icons.person,
+                                  size: 52,
+                                  color: AppColors.textMuted,
+                                )
+                              : null,
+                        ),
+                      ),
+                      Positioned(
+                        bottom: 2,
+                        right: 2,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: const BoxDecoration(
+                            color: AppColors.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt,
+                            size: 14,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              Center(
+                child: Text(
+                  'Tap to add a photo (optional)',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 32),
+
+              // Username field
               TextField(
                 controller: _usernameController,
                 enabled: !_isLoading,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => _submit(),
                 decoration: InputDecoration(
-                  labelText: 'Choose a username',
-                  errorText: _usernameValidationError,
-                  suffixIcon: _buildUsernameSuffix(
-                    colorScheme.primary,
-                    colorScheme.secondary,
-                    colorScheme.error,
-                  ),
+                  labelText: 'Username',
+                  hintText: 'e.g. alex_explores',
+                  helperText: 'lowercase · letters · numbers · underscores',
+                  errorText: _usernameController.text.isNotEmpty
+                      ? _usernameValidationError
+                      : null,
+                  suffixIcon: _buildUsernameSuffix(),
                 ),
               ),
-              const SizedBox(height: 24),
+
+              const SizedBox(height: 32),
+
               FilledButton(
                 onPressed: _canSubmit ? _submit : null,
                 child: _isLoading
-                    ? SizedBox(
+                    ? const SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: colorScheme.onPrimary,
+                          color: Colors.white,
                         ),
                       )
-                    : const Text('Let\'s Go'),
+                    : Text(
+                        "Let's Go",
+                        style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                      ),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget? _buildUsernameSuffix() {
+    if (_isCheckingUsername) {
+      return const Padding(
+        padding: EdgeInsets.all(14),
+        child: SizedBox(
+          height: 16,
+          width: 16,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: AppColors.primary,
+          ),
+        ),
+      );
+    }
+
+    if (_isUsernameAvailable == true) {
+      return const Icon(Icons.check_circle_rounded, color: AppColors.success);
+    }
+
+    if (_isUsernameAvailable == false && _usernameValidationError == null) {
+      return const Icon(Icons.cancel_rounded, color: AppColors.error);
+    }
+
+    return null;
   }
 }

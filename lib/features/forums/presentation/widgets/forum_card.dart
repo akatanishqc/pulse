@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../app/theme/app_theme.dart';
 import '../../domain/forum_model.dart';
 
 class ForumCard extends StatelessWidget {
@@ -11,85 +13,96 @@ class ForumCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     return Card(
-      color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => context.go('/forums/${forum.id}'),
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Row(
+          padding: const EdgeInsets.all(16),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+              Row(
+                children: [
+                  Expanded(
+                    child: Row(
                       children: [
-                        Expanded(
+                        Flexible(
                           child: Text(
                             forum.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
+                            style: GoogleFonts.inter(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 15,
                             ),
                           ),
                         ),
-                        if (forum.isVerified)
+                        if (forum.isVerified) ...[
+                          const SizedBox(width: 8),
                           Container(
-                            margin: const EdgeInsets.only(left: 8),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 4,
+                              horizontal: 7,
+                              vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF7C6FFF),
-                              borderRadius: BorderRadius.circular(999),
+                              gradient: const LinearGradient(
+                                colors: [
+                                  AppColors.primary,
+                                  AppColors.primaryLight,
+                                ],
+                              ),
+                              borderRadius: BorderRadius.circular(20),
                             ),
-                            child: const Text(
+                            child: Text(
                               '✓ Verified',
-                              style: TextStyle(
+                              style: GoogleFonts.inter(
                                 color: Colors.white,
                                 fontSize: 10,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${forum.memberCount} members',
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface.withOpacity(0.75),
-                      ),
+                  ),
+                  Text(
+                    _timeSinceCreated(forum.createdAt),
+                    style: GoogleFonts.inter(
+                      color: AppColors.textMuted,
+                      fontSize: 11,
                     ),
-                    const SizedBox(height: 6),
-                    ForumActivityIndicator(
-                      status: forum.computedStatus,
-                      activityLabel: forum.activityLabel,
-                      activityColor: forum.activityColor,
-                      textStyle: TextStyle(
-                        color: forum.activityColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Text(
-                _timeSinceCreated(forum.createdAt),
-                style: TextStyle(
-                  color: theme.colorScheme.onSurface.withOpacity(0.7),
-                  fontSize: 12,
-                ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  // Member count pill
+                  _StatPill(
+                    icon: Icons.people_alt_outlined,
+                    label: '${forum.memberCount}',
+                  ),
+                  const SizedBox(width: 8),
+                  ForumActivityIndicator(
+                    status: forum.computedStatus,
+                    activityLabel: forum.activityLabel,
+                    activityColor: forum.activityColor,
+                    textStyle: GoogleFonts.inter(
+                      color: forum.activityColor,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: AppColors.textMuted,
+                  ),
+                ],
               ),
             ],
           ),
@@ -99,15 +112,47 @@ class ForumCard extends StatelessWidget {
   }
 
   String _timeSinceCreated(DateTime createdAt) {
-    final now = DateTime.now();
-    final diff = now.difference(createdAt);
+    final diff = DateTime.now().difference(createdAt);
     if (diff.inMinutes < 60) {
       final mins = diff.inMinutes < 0 ? 0 : diff.inMinutes;
-      return '${NumberFormat.decimalPattern().format(mins)}m ago';
+      return '${NumberFormat.decimalPattern().format(mins)}m';
     }
-
     final hours = diff.inHours < 0 ? 0 : diff.inHours;
-    return '${NumberFormat.decimalPattern().format(hours)}h ago';
+    return '${NumberFormat.decimalPattern().format(hours)}h';
+  }
+}
+
+class _StatPill extends StatelessWidget {
+  const _StatPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.textSecondary),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: GoogleFonts.inter(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -139,24 +184,23 @@ class _ForumActivityIndicatorState extends State<ForumActivityIndicator>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 1200),
     );
-    _opacityAnimation = Tween<double>(
-      begin: 1.0,
-      end: 0.3,
-    ).animate(_controller);
-    _syncAnimationWithStatus(widget.status);
+    _opacityAnimation = Tween<double>(begin: 1.0, end: 0.2).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
+    _syncAnimation(widget.status);
   }
 
   @override
   void didUpdateWidget(covariant ForumActivityIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.status != widget.status) {
-      _syncAnimationWithStatus(widget.status);
+      _syncAnimation(widget.status);
     }
   }
 
-  void _syncAnimationWithStatus(String status) {
+  void _syncAnimation(String status) {
     if (status == 'buzzing') {
       _controller.repeat(reverse: true);
     } else {
@@ -174,23 +218,29 @@ class _ForumActivityIndicatorState extends State<ForumActivityIndicator>
   @override
   Widget build(BuildContext context) {
     final isBuzzing = widget.status == 'buzzing';
-    final dotColor = isBuzzing ? widget.activityColor : const Color(0xFF888888);
 
     return AnimatedBuilder(
       animation: _opacityAnimation,
-      builder: (context, child) {
-        final opacity = isBuzzing ? _opacityAnimation.value : 1.0;
+      builder: (context, _) {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Opacity(
-              opacity: opacity,
+              opacity: isBuzzing ? _opacityAnimation.value : 1.0,
               child: Container(
-                width: 8,
-                height: 8,
+                width: 7,
+                height: 7,
                 decoration: BoxDecoration(
-                  color: dotColor,
+                  color: isBuzzing ? widget.activityColor : AppColors.textMuted,
                   shape: BoxShape.circle,
+                  boxShadow: isBuzzing
+                      ? [
+                          BoxShadow(
+                            color: widget.activityColor.withOpacity(0.5),
+                            blurRadius: 4,
+                          ),
+                        ]
+                      : null,
                 ),
               ),
             ),

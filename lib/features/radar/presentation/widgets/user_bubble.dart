@@ -1,49 +1,121 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../app/theme/app_theme.dart';
 import '../../domain/nearby_user.dart';
 
-class UserBubble extends StatelessWidget {
-  const UserBubble({super.key, required this.nearbyUser, required this.onTap});
+class UserBubble extends StatefulWidget {
+  const UserBubble({
+    super.key,
+    required this.nearbyUser,
+    required this.onTap,
+  });
 
   final NearbyUser nearbyUser;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final radius = _radiusForTier(nearbyUser.proximityTier);
-    final borderColor = _borderColorForTier(nearbyUser.proximityTier);
-    final borderWidth = _borderWidthForTier(nearbyUser.proximityTier);
-    final glowShadow = _shadowForTier(nearbyUser.proximityTier);
+  State<UserBubble> createState() => _UserBubbleState();
+}
 
-    final username = nearbyUser.pulseUser?.username ?? nearbyUser.shortUserId;
-    final status = nearbyUser.broadcastStatus;
-    final photoUrl = nearbyUser.pulseUser?.photoUrl;
-    final initials = _buildInitials(nearbyUser.pulseUser?.username);
+class _UserBubbleState extends State<UserBubble>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _glowController;
+  late final Animation<double> _glowAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _glowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    );
+
+    _glowAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(
+      CurvedAnimation(parent: _glowController, curve: Curves.easeInOut),
+    );
+
+    if (widget.nearbyUser.proximityTier == 'immediate') {
+      _glowController.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant UserBubble oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.nearbyUser.proximityTier == 'immediate') {
+      if (!_glowController.isAnimating) _glowController.repeat(reverse: true);
+    } else {
+      _glowController.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _glowController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tier = widget.nearbyUser.proximityTier;
+    final radius = _radiusForTier(tier);
+    final borderColor = _borderColorForTier(tier);
+    final borderWidth = _borderWidthForTier(tier);
+    final username =
+        widget.nearbyUser.pulseUser?.username ?? widget.nearbyUser.shortUserId;
+    final status = widget.nearbyUser.broadcastStatus;
+    final photoUrl = widget.nearbyUser.pulseUser?.photoUrl;
+    final initials = _buildInitials(widget.nearbyUser.pulseUser?.username);
 
     return GestureDetector(
-      onTap: onTap,
+      onTap: widget.onTap,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: borderColor, width: borderWidth),
-              boxShadow: glowShadow == null ? null : [glowShadow],
-            ),
+          AnimatedBuilder(
+            animation: _glowAnimation,
+            builder: (context, child) {
+              final glowOpacity =
+                  tier == 'immediate' ? _glowAnimation.value * 0.7 : 0.0;
+              return Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: borderColor, width: borderWidth),
+                  boxShadow: glowOpacity > 0
+                      ? [
+                          BoxShadow(
+                            color: borderColor.withOpacity(glowOpacity),
+                            blurRadius: 12,
+                            spreadRadius: 2,
+                          ),
+                        ]
+                      : tier == 'near'
+                          ? [
+                              BoxShadow(
+                                color: borderColor.withOpacity(0.3),
+                                blurRadius: 6,
+                              ),
+                            ]
+                          : null,
+                ),
+                child: child,
+              );
+            },
             child: CircleAvatar(
               radius: radius,
-              backgroundColor: const Color(0xFF1A1A2E),
+              backgroundColor: AppColors.surfaceCard,
               backgroundImage: photoUrl != null
                   ? CachedNetworkImageProvider(photoUrl)
                   : null,
               child: photoUrl == null
                   ? Text(
                       initials,
-                      style: const TextStyle(
+                      style: TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w700,
+                        fontSize: radius * 0.55,
                       ),
                     )
                   : null,
@@ -51,30 +123,30 @@ class UserBubble extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           SizedBox(
-            width: 96,
+            width: 88,
             child: Text(
               username,
               textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: GoogleFonts.inter(
                 color: Colors.white,
                 fontSize: 10,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          if (status != null) ...[
+          if (status != null && status.isNotEmpty) ...[
             const SizedBox(height: 2),
             SizedBox(
-              width: 96,
+              width: 88,
               child: Text(
                 status,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFFA09EFF),
+                style: GoogleFonts.inter(
+                  color: AppColors.primaryLight,
                   fontSize: 9,
                   fontStyle: FontStyle.italic,
                 ),
@@ -100,49 +172,30 @@ class UserBubble extends StatelessWidget {
   Color _borderColorForTier(String tier) {
     switch (tier) {
       case 'immediate':
-        return const Color(0xFF7C6FFF);
+        return AppColors.primary;
       case 'near':
-        return const Color(0xFFA09EFF);
+        return AppColors.primaryLight;
       default:
-        return const Color(0xFF555577);
+        return AppColors.textMuted;
     }
   }
 
   double _borderWidthForTier(String tier) {
     switch (tier) {
       case 'immediate':
-        return 3;
+        return 2.5;
       case 'near':
-        return 2;
+        return 1.5;
       default:
-        return 1;
-    }
-  }
-
-  BoxShadow? _shadowForTier(String tier) {
-    switch (tier) {
-      case 'immediate':
-        return BoxShadow(
-          color: const Color(0xFF7C6FFF).withOpacity(0.6),
-          blurRadius: 8,
-        );
-      case 'near':
-        return BoxShadow(
-          color: const Color(0xFFA09EFF).withOpacity(0.4),
-          blurRadius: 4,
-        );
-      default:
-        return null;
+        return 1.0;
     }
   }
 
   String _buildInitials(String? username) {
-    if (username == null || username.trim().isEmpty) {
-      return '?';
-    }
-
+    if (username == null || username.trim().isEmpty) return '?';
     final trimmed = username.trim();
-    final end = trimmed.length >= 2 ? 2 : trimmed.length;
-    return trimmed.substring(0, end).toUpperCase();
+    return trimmed
+        .substring(0, trimmed.length >= 2 ? 2 : trimmed.length)
+        .toUpperCase();
   }
 }

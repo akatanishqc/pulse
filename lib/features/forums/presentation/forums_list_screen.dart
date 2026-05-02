@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import '../../../app/theme/app_theme.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../auth/data/auth_repository.dart';
-import '../../radar/domain/nearby_user.dart';
+import '../../radar/presentation/radar_screen.dart';
 import '../data/forum_repository.dart';
 import '../domain/forum_model.dart';
 import 'widgets/forum_card.dart';
 
-// Placeholder source for nearby users until radar state wiring is connected.
-final radarNotifierProvider = Provider<List<NearbyUser>>((ref) => const []);
-
 final forumsListProvider = StreamProvider<List<ForumModel>>((ref) {
-  final nearbyUsers = ref.watch(radarNotifierProvider);
+  // Wire to actual BLE radar state
+  final radarAsync = ref.watch(radarNotifierProvider);
+  final nearbyUsers = radarAsync.value ?? const [];
+
   final hostUids = nearbyUsers
       .map((u) => u.pulseUser?.id)
       .whereType<String>()
@@ -30,7 +32,7 @@ final forumsListProvider = StreamProvider<List<ForumModel>>((ref) {
       .watchNearbyForums(hostUids)
       .map(
         (forums) =>
-            forums.where((forum) => forum.computedStatus != 'closed').toList(),
+            forums.where((f) => f.computedStatus != 'closed').toList(),
       );
 });
 
@@ -43,57 +45,53 @@ class ForumsListScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
         title: const Text('Local Forums'),
         actions: [
-          IconButton(
-            onPressed: () => _showCreateForumSheet(context, ref),
-            icon: const Icon(Icons.add),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: IconButton(
+              onPressed: () => _showCreateForumSheet(context, ref),
+              icon: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: AppColors.primary.withOpacity(0.3),
+                  ),
+                ),
+                child: const Icon(Icons.add, size: 18, color: AppColors.primary),
+              ),
+            ),
           ),
         ],
       ),
       body: forumsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => Center(child: Text(error.toString())),
+        error: (error, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 40, color: AppColors.error),
+                const SizedBox(height: 12),
+                Text(error.toString(), textAlign: TextAlign.center),
+              ],
+            ),
+          ),
+        ),
         data: (forums) {
           if (forums.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.chat_bubble_outline,
-                      size: 44,
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                    const SizedBox(height: 12),
-                    const Text('No local forums nearby.'),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Start one below 👇',
-                      style: TextStyle(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.onSurface.withOpacity(0.8),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => _showCreateForumSheet(context, ref),
-                      child: const Text('Create Forum'),
-                    ),
-                  ],
-                ),
-              ),
+            return _EmptyForumsState(
+              onCreateTap: () => _showCreateForumSheet(context, ref),
             );
           }
 
           return ListView.separated(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
             itemCount: forums.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 12),
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
             itemBuilder: (context, index) => ForumCard(forum: forums[index]),
           );
         },
@@ -101,10 +99,7 @@ class ForumsListScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showCreateForumSheet(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  Future<void> _showCreateForumSheet(BuildContext context, WidgetRef ref) async {
     final controller = TextEditingController();
 
     await showModalBottomSheet<void>(
@@ -114,41 +109,67 @@ class ForumsListScreen extends ConsumerWidget {
         var isLoading = false;
 
         return StatefulBuilder(
-          builder: (context, setModalState) {
+          builder: (ctx, setModalState) {
             final canCreate =
-                controller.text.trim().isNotEmpty && isLoading == false;
+                controller.text.trim().isNotEmpty && !isLoading;
 
             return Padding(
               padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 16,
-                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                left: 20,
+                right: 20,
+                top: 24,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(
-                    'Create Forum',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 20),
+                      decoration: BoxDecoration(
+                        color: AppColors.borderSubtle,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  Text(
+                    'Create a Forum',
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Visible to people with BLE nearby.',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   TextField(
                     controller: controller,
                     maxLength: AppConstants.maxForumNameLength,
+                    autofocus: true,
                     onChanged: (_) => setModalState(() {}),
-                    decoration: const InputDecoration(labelText: 'Forum name'),
+                    decoration: const InputDecoration(
+                      labelText: 'Forum name',
+                      hintText: 'e.g. Coffee chat, Study group...',
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  ElevatedButton(
+                  const SizedBox(height: 12),
+                  FilledButton(
                     onPressed: canCreate
                         ? () async {
                             final currentUserId = ref
                                 .read(authRepositoryProvider)
                                 .currentUserId;
                             if (currentUserId == null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
+                              ScaffoldMessenger.of(ctx).showSnackBar(
                                 const SnackBar(
                                   content: Text('Please sign in again.'),
                                 ),
@@ -156,9 +177,7 @@ class ForumsListScreen extends ConsumerWidget {
                               return;
                             }
 
-                            setModalState(() {
-                              isLoading = true;
-                            });
+                            setModalState(() => isLoading = true);
 
                             try {
                               final newForumId = await ref
@@ -168,21 +187,19 @@ class ForumsListScreen extends ConsumerWidget {
                                     controller.text.trim(),
                                   );
 
-                              if (context.mounted) {
-                                Navigator.of(context).pop();
+                              if (ctx.mounted) {
+                                Navigator.of(ctx).pop();
                                 context.go('/forums/$newForumId');
                               }
                             } catch (error) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
+                              if (ctx.mounted) {
+                                ScaffoldMessenger.of(ctx).showSnackBar(
                                   SnackBar(content: Text(error.toString())),
                                 );
                               }
                             } finally {
-                              if (context.mounted) {
-                                setModalState(() {
-                                  isLoading = false;
-                                });
+                              if (ctx.mounted) {
+                                setModalState(() => isLoading = false);
                               }
                             }
                           }
@@ -191,9 +208,12 @@ class ForumsListScreen extends ConsumerWidget {
                         ? const SizedBox(
                             height: 18,
                             width: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
-                        : const Text('Create'),
+                        : const Text('Create Forum'),
                   ),
                 ],
               ),
@@ -204,5 +224,64 @@ class ForumsListScreen extends ConsumerWidget {
     );
 
     controller.dispose();
+  }
+}
+
+class _EmptyForumsState extends StatelessWidget {
+  const _EmptyForumsState({required this.onCreateTap});
+
+  final VoidCallback onCreateTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 80,
+              height: 80,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.1),
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+              ),
+              child: const Icon(
+                Icons.chat_bubble_outline,
+                size: 36,
+                color: AppColors.primary,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'No forums nearby',
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Start a local forum and invite nearby people to join.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 14,
+                color: AppColors.textSecondary,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 28),
+            FilledButton.icon(
+              onPressed: onCreateTap,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text('Create Forum'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
