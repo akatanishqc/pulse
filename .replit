@@ -1,7 +1,0 @@
-modules = ["web", "swift-5.8"]
-[agent]
-expertMode = true
-stack = "BEST_EFFORT_FALLBACK"
-
-[nix]
-channel = "stable-25_05"
