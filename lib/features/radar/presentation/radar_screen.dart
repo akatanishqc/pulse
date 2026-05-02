@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../shared/widgets/pulse_avatar.dart';
@@ -16,10 +15,10 @@ import '../domain/nearby_user.dart';
 import 'widgets/sonar_painter.dart';
 import 'widgets/user_bubble.dart';
 
-part 'radar_screen.g.dart';
+final radarNotifierProvider =
+    AsyncNotifierProvider<RadarNotifier, List<NearbyUser>>(RadarNotifier.new);
 
-@riverpod
-class RadarNotifier extends _$RadarNotifier {
+class RadarNotifier extends AsyncNotifier<List<NearbyUser>> {
   StreamSubscription<List<NearbyUser>>? _scanSubscription;
   String? _advertisingKey;
 
